@@ -5,11 +5,13 @@
 (function () {
   "use strict";
   const C = window.SERINGA_CONTEUDO || { efeitos: [], alertas: [], avisos: [], sus: [], fontes: {}, medicamentos: {} };
-  const VERSAO_APP = "1.1.0";
+  const VERSAO_APP = "1.1.1";
   const CHAVE_LOCAL = "seringa.v1"; // formato antigo (localStorage), migrado para IndexedDB
   // Premium: no MVP o acesso é só uma pré-visualização por CÓDIGO (para testar a área premium).
   // Quando o pagamento for definido, a assinatura ativa substitui/complementa este código. O código fica local.
-  const CODIGO_PREMIUM = "DBA66369"; // normalizado (sem espaços, maiúsculas)
+  // O código de ativação NÃO fica em claro no código: guardamos só o seu hash (SHA-256). Assim ninguém o extrai do site.
+  const CODIGO_PREMIUM_HASH = "3772b2cebf4a51c18ba0f662a672d323108fb69bfd42d7ae1a19d2851c40f009";
+  async function sha256hex(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join(""); }
   const ehPremium = () => !!(D.prefs && D.prefs.premium);
 
   // ---------- vocabulário ----------
@@ -998,16 +1000,17 @@
       <div class="cartao"><p class="rotulo">No Premium</p>${lista}</div>
       <div class="cartao form">
         <label for="pr-cod">Tenho um código de ativação</label>
-        <div class="lf"><input id="pr-cod" maxlength="20" autocomplete="off" placeholder="Ex.: DBA 66369"><button class="btn curto" id="pr-ok">Ativar</button></div>
+        <div class="lf"><input id="pr-cod" maxlength="20" autocomplete="off" placeholder="Digite o seu código" aria-label="Código de ativação"><button class="btn curto" id="pr-ok">Ativar</button></div>
         <p class="suave">Digite o código para liberar o acesso Premium neste aparelho.</p>
       </div>
       <p class="suave">A assinatura ainda não está disponível e não há nada para pagar. Nenhuma função gratuita será bloqueada para criar o Premium.</p>`;
   };
   ECRAS.premium.depois = () => {
-    if ($("#pr-ok")) $("#pr-ok").onclick = () => {
+    if ($("#pr-ok")) $("#pr-ok").onclick = async () => {
       const v = String($("#pr-cod").value || "").replace(/\s+/g, "").toUpperCase();
       if (!v) return toast("Digite o seu código de ativação.");
-      if (v !== CODIGO_PREMIUM) return toast("Código não reconhecido.");
+      let h = ""; try { h = await sha256hex(v); } catch (e) {}
+      if (h !== CODIGO_PREMIUM_HASH) return toast("Código não reconhecido.");
       D.prefs.premium = true; gravar(); toast("Premium ativado ✓"); ir("premium", null, true);
     };
     if ($("#pr-sair")) $("#pr-sair").onclick = () => {
