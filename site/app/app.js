@@ -7,6 +7,10 @@
   const C = window.SERINGA_CONTEUDO || { efeitos: [], alertas: [], avisos: [], sus: [], fontes: {}, medicamentos: {} };
   const VERSAO_APP = "1.1.0";
   const CHAVE_LOCAL = "seringa.v1"; // formato antigo (localStorage), migrado para IndexedDB
+  // Premium: no MVP o acesso é só uma pré-visualização por CÓDIGO (para testar a área premium).
+  // Quando o pagamento for definido, a assinatura ativa substitui/complementa este código. O código fica local.
+  const CODIGO_PREMIUM = "DBA66369"; // normalizado (sem espaços, maiúsculas)
+  const ehPremium = () => !!(D.prefs && D.prefs.premium);
 
   // ---------- vocabulário ----------
   const PARTES = [["abd", "Abdômen"], ["cox", "Coxa"], ["bra", "Braço"], ["out", "Outro"]];
@@ -56,6 +60,40 @@
   const ehAlerta = k => { const s = SINTOMAS.find(x => x[0] === k); return !!s && s[2] !== undefined; };
   function paraInput(d) { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
   function toast(t) { const el = $("#aviso-toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2800); }
+  // Desfazer (Cap 16): 10 s corridos após um novo registro de aplicação; sair da tela descarta; identifica o registro exato pelo id.
+  let desfazerTimer = null;
+  function esconderDesfazer() {
+    if (desfazerTimer) { clearTimeout(desfazerTimer); desfazerTimer = null; }
+    const b = $("#desfazer-barra"); if (b) { b.hidden = true; const btn = $("#desfazer-btn"); if (btn) btn.onclick = null; }
+  }
+  function mostrarDesfazer(aplicId) {
+    const b = $("#desfazer-barra"); if (!b) { toast("Aplicação registrada ✓"); return; }
+    $("#desfazer-txt").textContent = "Aplicação registrada. Desfazer disponível por 10 segundos.";
+    b.hidden = false;
+    $("#desfazer-btn").onclick = () => {
+      esconderDesfazer();
+      const havia = D.aplicacoes.length;
+      D.aplicacoes = D.aplicacoes.filter(a => a.id !== aplicId);
+      if (D.aplicacoes.length !== havia) { gravar(); toast("Registro desfeito."); }
+      if (atual === "hoje") ir("hoje", null, true);
+    };
+    desfazerTimer = setTimeout(esconderDesfazer, 10000); // 10 s corridos, não prolongado pelo foco
+  }
+  // Atualizar o app: procura uma versão nova (service worker) e aplica-a. Para quando o Bruno publica uma alteração.
+  async function verificarAtualizacao() {
+    if (NATIVO) return toast("No app Android, a atualização chega pela loja.");
+    if (!("serviceWorker" in navigator)) { toast("Recarregando…"); return location.reload(); }
+    toast("Procurando atualização…");
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) return location.reload();
+      await reg.update();
+      if (reg.waiting) {
+        navigator.serviceWorker.addEventListener("controllerchange", () => location.reload(), { once: true });
+        reg.waiting.postMessage("atualizar"); toast("Atualizando…");
+      } else toast("Você já está na versão mais recente.");
+    } catch (e) { toast("Não consegui verificar agora. Tente de novo."); }
+  }
   function fonteHTML(ks) {
     return (ks || []).map(k => C.fontes[k]).filter(Boolean)
       .map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.nome)}</a>`).join(" · ");
@@ -97,12 +135,12 @@
   // ---------- armazenamento: IndexedDB com criptografia AES-GCM (Web Crypto) ----------
   // A chave é gerada no aparelho como NÃO-exportável e guardada no IndexedDB. Os registros ficam cifrados em repouso.
   // Limite (documentado na Privacidade): quem tiver acesso ao celular desbloqueado e ao app consegue ver os dados.
-  const Armazem = (() => {
+  const Armazem = (() => { /* IndexedDB schema v1: kv; futuras alterações usam roll-forward. */
     let modo = "memoria", db = null, chave = null, fila = Promise.resolve();
     const abrir = () => new Promise((res, rej) => {
       const r = indexedDB.open("seringa", 1);
       r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains("kv")) r.result.createObjectStore("kv"); };
-      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error("bloqueado"));
+      r.onsuccess = () => { const banco = r.result; banco.onversionchange = () => { banco.close(); db = null; }; res(banco); }; r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error("bloqueado"));
     });
     const tx = (mode, fn) => new Promise((res, rej) => {
       const t = db.transaction("kv", mode), req = fn(t.objectStore("kv")); let out;
@@ -173,11 +211,11 @@
     }
   } catch (e) { /* mantém o tema claro */ }
 
-  function vazio() { return { aviso: false, perfil: { nome: "" }, prefs: { lembretes: true }, meds: [], aplicacoes: [], sintomas: [], pesos: [], medidas: [], duvidas: "" }; }
+  function vazio() { return { aviso: false, perfil: { nome: "" }, prefs: { lembretes: true, premium: false }, meds: [], aplicacoes: [], sintomas: [], pesos: [], medidas: [], duvidas: "" }; }
   let D = vazio();
   function normalizar(d) {
     const v = Object.assign(vazio(), d || {});
-    v.perfil = Object.assign({ nome: "" }, v.perfil); v.prefs = Object.assign({ lembretes: true }, v.prefs);
+    v.perfil = Object.assign({ nome: "" }, v.perfil); v.prefs = Object.assign({ lembretes: true, premium: false }, v.prefs);
     ["meds", "aplicacoes", "sintomas", "pesos", "medidas"].forEach(k => { if (!Array.isArray(v[k])) v[k] = []; });
     return v;
   }
@@ -250,11 +288,12 @@
 
   // ---------- navegação ----------
   const ECRAS = {};
-  const SEM_MED = ["config", "efeitos", "mais", "sus", "avisos", "privacidade", "sobre", "premium"];
+  const SEM_MED = ["config", "efeitos", "mais", "sus", "avisos", "privacidade", "sobre", "premium", "verificar"];
   const ABA = { hoje: "hoje", corpo: "hoje", evolucao: "hoje", sintomas: "hoje", lembretes: "hoje", calendario: "hoje",
-    jornada: "jornada", detalhe: "jornada", registrar: "registrar", relatorio: "relatorio" };
-  let calMes = 0, atual = "", pilha = [];
+    jornada: "jornada", detalhe: "jornada", editar: "jornada", registrar: "registrar", relatorio: "relatorio" };
+  let calMes = 0, atual = "", pilha = [], verifTmp = {};
   function ir(nome, arg, semPilha) {
+    esconderDesfazer(); // sair da tela descarta a janela temporária de Desfazer
     if (!Object.prototype.hasOwnProperty.call(ECRAS, nome) || typeof ECRAS[nome] !== "function") nome = "hoje";
     if (!D.aviso) nome = "boasvindas";
     else if (!med() && !SEM_MED.includes(nome)) nome = "config";
@@ -426,8 +465,9 @@
       if (new Date(q) > new Date(Date.now() + 5 * 6e4)) return toast("A data não pode ser no futuro.");
       const local = parte() + "-" + lado();
       if (!LOCAIS.includes(local)) return toast("Escolha o local da aplicação.");
-      D.aplicacoes.push({ id: id(), medId: med().id, quando: new Date(q).toISOString(), criadoEm: new Date().toISOString(), local, nota: $("#r-nota").value.trim() });
-      gravar(); toast("Aplicação registrada ✓"); ir("hoje");
+      const novaId = id();
+      D.aplicacoes.push({ id: novaId, medId: med().id, quando: new Date(q).toISOString(), criadoEm: new Date().toISOString(), local, nota: $("#r-nota").value.trim() });
+      gravar(); ir("hoje"); mostrarDesfazer(novaId);
     };
   };
 
@@ -526,6 +566,7 @@
       ${e.n ? `<p class="nota">${esc(e.n)}</p>` : ""}
       ${tipo === "sintomas" && ehAlerta(D.sintomas.find(s => s.id === rid).tipo) ? alertaHTML(D.sintomas.find(s => s.id === rid).tipo) : ""}
     </div>
+    ${tipo === "aplicacoes" ? `<button class="btn sec" id="d-editar" data-ir="editar" data-jfiltro="${esc(rid)}">${ico("regua", "mini-ico")} Editar este registro</button>` : ""}
     <button class="btn perigo-sec" id="d-apagar" data-ref="${esc(tipo)}:${esc(rid)}">${ico("lixo", "mini-ico")} Apagar este registro</button>`;
   };
   ECRAS.detalhe.depois = () => { const b = $("#d-apagar"); if (!b) return; b.onclick = () => {
@@ -533,6 +574,44 @@
     const [tipo, rid] = b.dataset.ref.split(":");
     D[tipo] = D[tipo].filter(x => x.id !== rid); gravar(); toast("Registro apagado."); voltar();
   }; };
+
+  // ================= EDITAR APLICAÇÃO (Cap 16) =================
+  // Permite corrigir local, data/hora real e observação. NÃO permite alterar o medicamento nem a identidade do registro.
+  ECRAS.editar = (rid) => {
+    const a = D.aplicacoes.find(x => x.id === rid);
+    if (!a) return `${cab("Editar registro")}<div class="cartao"><p class="suave">Este registro já não existe.</p></div>`;
+    const [p0, l0] = String(a.local).split("-");
+    return `${cab("Editar registro")}
+    <p class="suave">${esc(med().nome)} — o medicamento não é alterado aqui. Para outro medicamento, registre uma nova aplicação.</p>
+    <label for="e-quando" class="rot">Data e hora</label>
+    <div class="campo-ico">${ico("calendario")}<input id="e-quando" type="datetime-local" value="${paraInput(a.quando)}"></div>
+    <p class="rot" id="le-parte">Local da aplicação</p>
+    <div class="segmentos s4" role="radiogroup" aria-labelledby="le-parte">
+      ${PARTES.map(p => `<button class="seg" role="radio" data-parte="${p[0]}" aria-checked="${p[0] === p0}">${p[1]}</button>`).join("")}
+    </div>
+    <p class="rot" id="le-lado">Lado</p>
+    <div class="segmentos s2" role="radiogroup" aria-labelledby="le-lado">
+      ${LADOS.map(l => `<button class="seg" role="radio" data-lado="${l[0]}" aria-checked="${l[0] === l0}">${l[1]}</button>`).join("")}
+    </div>
+    <label for="e-nota" class="rot">Observações <span class="opc">(opcional)</span></label>
+    <textarea id="e-nota" maxlength="200" placeholder="Ex.: sem reações hoje.">${esc(a.nota || "")}</textarea>
+    <button class="btn" id="e-ok" data-rid="${esc(rid)}">Salvar alterações</button>`;
+  };
+  ECRAS.editar.depois = () => {
+    const parte = segmentos("parte"), lado = segmentos("lado"), btn = $("#e-ok");
+    if (!btn) return;
+    btn.onclick = () => {
+      const a = D.aplicacoes.find(x => x.id === btn.dataset.rid);
+      if (!a) return toast("Este registro já não existe.");
+      const q = $("#e-quando").value;
+      if (!q) return toast("Informe a data e a hora.");
+      if (new Date(q) > new Date(Date.now() + 5 * 6e4)) return toast("A data não pode ser no futuro.");
+      const local = parte() + "-" + lado();
+      if (!LOCAIS.includes(local)) return toast("Escolha o local da aplicação.");
+      a.quando = new Date(q).toISOString(); a.local = local; a.nota = $("#e-nota").value.trim();
+      gravar(); toast("Registro atualizado ✓"); voltar();
+    };
+  };
 
   // ================= SINTOMAS =================
   ECRAS.sintomas = () => `${cab("Sintomas")}
@@ -811,6 +890,58 @@
     ${C.avisos.slice().sort((a, b) => b.data.localeCompare(a.data)).map(a => `<div class="cartao"><p class="suave">${dataConteudo(a.data)}</p>
       <p><strong>${esc(a.titulo)}</strong></p><p>${esc(a.texto)}</p>${a.fonte ? `<p class="fonte">Fonte: ${fonteHTML([a.fonte])}</p>` : ""}</div>`).join("")}`;
 
+  // ================= VERIFICAR MEDICAMENTO (consulta oficial Anvisa) =================
+  // Só orienta o usuário a consultar a fonte oficial. Não consulta base externa, não calcula,
+  // não conclui autenticidade e não envia os campos digitados. Campos temporários (não salvos).
+  const FONTES_VERIF = {
+    registro: { chave: "anvisa_registro", titulo: "Consulta oficial — registro",
+      texto: "Você será encaminhado para a consulta oficial da Anvisa. Os dados devem ser informados diretamente no site oficial." },
+    irregulares: { chave: "anvisa_irregulares", titulo: "Consulta oficial — produtos irregulares",
+      texto: "Você será encaminhado para a consulta oficial de produtos irregulares da Anvisa." },
+    alertas: { chave: "anvisa_alertas", titulo: "Consulta oficial — alertas sanitários",
+      texto: "Você será encaminhado para a consulta oficial de alertas sanitários da Anvisa." }
+  };
+  ECRAS.verificar = () => `${cab("Verificar medicamento")}
+    <div class="nota-info">${ico("info", "mini-ico")}<p>O Seringa não confirma sozinho se um medicamento é autêntico, seguro ou adequado. A consulta deve ser feita na fonte oficial.</p></div>
+    <div class="cartao form">
+      <label for="vf-nome">Nome ou marca do produto <span class="opc">(opcional)</span></label>
+      <input id="vf-nome" maxlength="80" autocomplete="off" value="${esc(verifTmp.nome || "")}">
+      <label for="vf-reg">Número do registro <span class="opc">(opcional)</span></label>
+      <input id="vf-reg" maxlength="40" autocomplete="off" value="${esc(verifTmp.reg || "")}">
+      <label for="vf-proc">Número do processo <span class="opc">(opcional)</span></label>
+      <input id="vf-proc" maxlength="40" autocomplete="off" value="${esc(verifTmp.proc || "")}">
+      <label for="vf-cnpj">CNPJ da empresa <span class="opc">(opcional)</span></label>
+      <input id="vf-cnpj" maxlength="20" autocomplete="off" value="${esc(verifTmp.cnpj || "")}">
+      <p class="suave">Use somente os dados que estiverem disponíveis na embalagem ou no rótulo.</p>
+    </div>
+    <button class="btn" data-verif="registro">Consultar registro oficial</button>
+    <button class="btn sec" data-verif="irregulares">Consultar produtos irregulares</button>
+    <button class="btn sec" data-verif="alertas">Consultar alertas sanitários</button>
+    <button class="btn sec" id="vf-limpar">Limpar campos</button>
+    <p class="suave">Os dados que você digita aqui são temporários: não são salvos no aparelho e não são enviados automaticamente à Anvisa.</p>`;
+  ECRAS.verificar.depois = () => {
+    const ler = () => { verifTmp = { nome: $("#vf-nome").value, reg: $("#vf-reg").value, proc: $("#vf-proc").value, cnpj: $("#vf-cnpj").value }; };
+    ["vf-nome", "vf-reg", "vf-proc", "vf-cnpj"].forEach(i => { const el = $("#" + i); if (el) el.oninput = ler; });
+    $("#vf-limpar").onclick = () => { verifTmp = {}; $("#ecra").innerHTML = ECRAS.verificar(); ECRAS.verificar.depois(); toast("Campos apagados."); };
+    $$("[data-verif]").forEach(b => b.onclick = () => { ler(); telaFonteVerif(b.dataset.verif); });
+  };
+  function telaFonteVerif(k) {
+    const F = FONTES_VERIF[k] || FONTES_VERIF.registro, f = (C.fontes && C.fontes[F.chave]) || {};
+    const voltar = () => { $("#ecra").innerHTML = ECRAS.verificar(); ECRAS.verificar.depois(); window.scrollTo(0, 0); };
+    $("#ecra").innerHTML = `<header class="cab"><button class="voltar" id="vf-cab-voltar" aria-label="Voltar">${ico("voltar")}</button><h1>Consulta oficial</h1><span></span></header>
+      <div class="cartao"><p class="rotulo">${esc(F.titulo)}</p>
+        <p>${esc(F.texto)}</p>
+        <p class="suave">O Seringa não copia nem interpreta automaticamente o resultado da consulta.</p>
+        <p class="fonte">Fonte oficial: ${fonteHTML([F.chave])}</p>
+      </div>
+      <button class="btn" id="vf-abrir">Abrir fonte oficial</button>
+      <button class="btn sec" id="vf-voltar">Voltar</button>
+      <button class="btn sec" id="vf-cancelar">Cancelar</button>`;
+    $("#vf-abrir").onclick = () => { if (f.url) { try { window.open(f.url, "_blank", "noopener"); } catch (e) { location.href = f.url; } } };
+    $("#vf-cab-voltar").onclick = voltar; $("#vf-voltar").onclick = voltar; $("#vf-cancelar").onclick = voltar;
+    window.scrollTo(0, 0);
+  }
+
   // ================= MAIS =================
   ECRAS.mais = () => `${cab("Mais", true)}
     <div class="menu">
@@ -820,6 +951,7 @@
     </div>
     <div class="menu">
       ${linhaMenu("pilula", "Meu medicamento", 'data-ir="config"')}
+      ${linhaMenu("escudo", "Verificar medicamento", 'data-ir="verificar"')}
       ${linhaMenu("sino", "Lembretes", 'data-ir="lembretes"')}
       ${linhaMenu("calendario", "Calendário", 'data-ir="calendario"')}
     </div>
@@ -830,28 +962,58 @@
       ${linhaMenu("lixo", "Apagar meus dados", 'data-ir="privacidade" data-foco="v-del"')}
       ${linhaMenu("sobre", "Sobre o Seringa", 'data-ir="sobre"')}
     </div>
-    <button class="cartao premium" data-ir="premium">${ico("estrela", "lico")}<span><strong>Seringa Premium</strong><br><span class="suave">Em breve: vários medicamentos, família e backup.</span></span>${ico("direita", "seta")}</button>
+    <button class="cartao premium" data-ir="premium">${ico("estrela", "lico")}<span><strong>Seringa Premium</strong><br><span class="suave">${ehPremium() ? "Ativo ✓ — recursos ampliados liberados." : "Em breve: vários medicamentos, família e backup."}</span></span>${ico("direita", "seta")}</button>
+    <button class="btn sec" id="m-atualizar">${ico("importar", "mini-ico")} Atualizar o app</button>
     <div class="assinatura">
       <div class="logo">${ico("seringa", "logo-ico")}<span>Seringa</span></div>
       <p class="marca-bf">BFAVORE</p>
-      <p class="suave">Versão ${VERSAO_APP} · conteúdo de ${dataConteudo(C.versao)}</p>
+      <p class="suave">Versão ${VERSAO_APP} · conteúdo de ${dataConteudo(C.versao)} · <button class="link-txt" id="m-atualizar2">Atualizar</button></p>
     </div>`;
-  ECRAS.mais.depois = () => { $("#m-exp").onclick = exportar; };
+  ECRAS.mais.depois = () => {
+    $("#m-exp").onclick = exportar;
+    if ($("#m-atualizar")) $("#m-atualizar").onclick = verificarAtualizacao;
+    if ($("#m-atualizar2")) $("#m-atualizar2").onclick = verificarAtualizacao;
+  };
   function exportar() {
     const copia = { app: "seringa", formato: 2, exportadoEm: new Date().toISOString(), dados: D };
     descarregar(new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }), "seringa-meus-dados.json");
   }
 
-  ECRAS.premium = () => `${cab("Seringa Premium")}
-    <div class="cartao destaque"><p><strong>O Seringa continua gratuito</strong> para organizar o seu tratamento: registro, lembretes, mapa do corpo, jornada, evolução, relatório e privacidade.</p></div>
-    <div class="cartao">
-      <p class="rotulo">Em preparação para o Premium</p>
-      <p class="item-ico">${ico("pilula")}<span><strong>Vários medicamentos</strong> — cada um com o seu calendário e lembrete.</span></p>
-      <p class="item-ico">${ico("corpo")}<span><strong>Família e cuidador</strong> — acompanhar o tratamento de outra pessoa, com perfis separados.</span></p>
-      <p class="item-ico">${ico("escudo")}<span><strong>Backup criptografado</strong> — restaurar os registros num celular novo.</span></p>
-      <p class="item-ico">${ico("relatorio")}<span><strong>Relatórios avançados</strong> — períodos e formatos personalizados para a consulta.</span></p>
-    </div>
-    <p class="suave">Ainda não está disponível e não há nada para pagar. Nenhuma função gratuita será bloqueada para criar o Premium.</p>`;
+  const RECURSOS_PREMIUM = [
+    ["pilula", "Vários medicamentos", "cada um com o seu calendário e lembrete."],
+    ["corpo", "Família e cuidador", "acompanhar o tratamento de outra pessoa, com perfis separados."],
+    ["escudo", "Backup criptografado", "restaurar os registros num celular novo."],
+    ["relatorio", "Relatórios avançados", "períodos e formatos personalizados para a consulta."]
+  ];
+  ECRAS.premium = () => {
+    const ativo = ehPremium();
+    const lista = RECURSOS_PREMIUM.map(r => `<p class="item-ico">${ico(r[0])}<span><strong>${esc(r[1])}</strong> — ${esc(r[2])}${ativo ? ' <span class="pilula">incluído</span>' : ""}</span></p>`).join("");
+    if (ativo) return `${cab("Seringa Premium")}
+      <div class="cartao destaque"><p class="linha-ico">${ico("estrela", "mini-ico")}<span><strong>Premium ativo ✓</strong> — você tem acesso aos recursos ampliados.</span></p></div>
+      <div class="cartao"><p class="rotulo">Incluído no seu Premium</p>${lista}</div>
+      <p class="suave">Os recursos ampliados vão sendo liberados nesta área. Se você deixar de ter o Premium, nenhum dado é apagado.</p>
+      <button class="btn sec" id="pr-sair">Desativar Premium (teste)</button>`;
+    return `${cab("Seringa Premium")}
+      <div class="cartao destaque"><p><strong>O Seringa continua gratuito</strong> para organizar o seu tratamento: registro, lembretes, mapa do corpo, jornada, evolução, relatório e privacidade.</p></div>
+      <div class="cartao"><p class="rotulo">No Premium</p>${lista}</div>
+      <div class="cartao form">
+        <label for="pr-cod">Tenho um código de ativação</label>
+        <div class="lf"><input id="pr-cod" maxlength="20" autocomplete="off" placeholder="Ex.: DBA 66369"><button class="btn curto" id="pr-ok">Ativar</button></div>
+        <p class="suave">Digite o código para liberar o acesso Premium neste aparelho.</p>
+      </div>
+      <p class="suave">A assinatura ainda não está disponível e não há nada para pagar. Nenhuma função gratuita será bloqueada para criar o Premium.</p>`;
+  };
+  ECRAS.premium.depois = () => {
+    if ($("#pr-ok")) $("#pr-ok").onclick = () => {
+      const v = String($("#pr-cod").value || "").replace(/\s+/g, "").toUpperCase();
+      if (!v) return toast("Digite o seu código de ativação.");
+      if (v !== CODIGO_PREMIUM) return toast("Código não reconhecido.");
+      D.prefs.premium = true; gravar(); toast("Premium ativado ✓"); ir("premium", null, true);
+    };
+    if ($("#pr-sair")) $("#pr-sair").onclick = () => {
+      D.prefs.premium = false; gravar(); toast("Premium desativado. Seus dados continuam aqui."); ir("premium", null, true);
+    };
+  };
 
   // ================= PRIVACIDADE =================
   ECRAS.privacidade = () => {

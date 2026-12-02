@@ -12,7 +12,10 @@ window.SERINGA_CONTEUDO = {
     ms: { nome: "Agência Gov — Ministério da Saúde: canetas no SUS serão oferecidas de forma responsável (set/2026)",
           url: "https://agenciagov.ebc.com.br/noticias/202609/canetas-emagrecedoras-serao-disponibilizadas-de-forma-responsavel" },
     anvisa: { nome: "Anvisa — consulta de produtos registrados", url: "https://consultas.anvisa.gov.br/" },
-    bulario: { nome: "Anvisa — Bulário Eletrônico (consulte a bula do seu medicamento)", url: "https://consultas.anvisa.gov.br/#/bulario/" }
+    bulario: { nome: "Anvisa — Bulário Eletrônico (consulte a bula do seu medicamento)", url: "https://consultas.anvisa.gov.br/#/bulario/" },
+    anvisa_registro: { nome: "Anvisa — consulta de medicamentos registrados", url: "https://consultas.anvisa.gov.br/#/medicamentos/" },
+    anvisa_irregulares: { nome: "Anvisa — produtos irregulares", url: "https://www.gov.br/anvisa/pt-br/assuntos/fiscalizacao-e-monitoramento/produtos-irregulares" },
+    anvisa_alertas: { nome: "Anvisa — alertas sanitários", url: "https://www.gov.br/anvisa/pt-br/assuntos/fiscalizacao-e-monitoramento/alertas" }
   },
   /* Medicamentos com conteúdo revisado. O app só mostra o guia de efeitos quando o nome configurado corresponde. */
   medicamentos: {

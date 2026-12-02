@@ -1,6 +1,6 @@
 /* Site de apresentação do Seringa (porta de entrada; a app é o produto). */
-:root{--fundo:#ffffff;--texto:#1c1530;--suave:#574f6b;--marca:#6d28d9;--marca-forte:#5b21b6;--claro:#f6f4fb;--linha:#e5dff1;--alerta:#b42318;--alerta-fundo:#fdeceb;--cartao:#fff;--sobre:#fff}
-@media (prefers-color-scheme:dark){:root{--fundo:#111827;--texto:#f3f4f6;--suave:#c3c8d2;--marca:#b69dfb;--marca-forte:#a78bfa;--claro:#1a2233;--linha:#374151;--alerta:#ff9b8f;--alerta-fundo:#3b1d1c;--cartao:#1f2937;--sobre:#1b1033}}
+:root{--fundo:#ffffff;--texto:#0f2b22;--suave:#4b5a54;--marca:#10b981;--marca-forte:#047857;--claro:#ecfdf5;--linha:#d7efe6;--alerta:#b42318;--alerta-fundo:#fdeceb;--cartao:#fff;--sobre:#fff}
+@media (prefers-color-scheme:dark){:root{--fundo:#111827;--texto:#f3f4f6;--suave:#cbd5d0;--marca:#34d399;--marca-forte:#6ee7b7;--claro:#0f2a22;--linha:#374151;--alerta:#ff9b8f;--alerta-fundo:#3b1d1c;--cartao:#1f2937;--sobre:#06281d}}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--fundo);color:var(--texto);font:18px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--marca)}
@@ -19,19 +19,19 @@ a{color:var(--marca)}
 h2{font-size:clamp(26px,3.6vw,36px);margin:0 0 14px;line-height:1.2}h3{font-size:20px;margin:4px 0 6px}
 .lead{font-size:20px;color:var(--suave)}.sub{color:var(--suave);max-width:780px;font-size:19px}
 .botoes{display:grid;gap:10px;margin-top:22px;max-width:440px}
-.btn{display:block;text-align:center;background:var(--marca);color:var(--sobre);font-weight:700;text-decoration:none;padding:15px 22px;border-radius:14px;margin-top:12px;font-size:18px}
+.btn{display:block;text-align:center;background:#047857;color:#fff;font-weight:700;text-decoration:none;padding:15px 22px;border-radius:14px;margin-top:12px;font-size:18px}
 .botoes .btn{margin-top:0}
-.btn.sec{background:transparent;color:var(--marca);border:2px solid var(--marca)}
+.btn.sec{background:transparent;color:var(--marca-forte);border:2px solid var(--marca-forte)}
 .nota-marca{background:var(--claro);border-left:4px solid var(--marca);padding:14px 18px;border-radius:0 14px 14px 0;max-width:780px}
 /* telefone ilustrativo */
-.tel{width:300px;margin:0 auto;border:10px solid #1c1530;border-radius:40px;background:#f6f4fb;padding:16px 14px 18px;box-shadow:0 24px 50px rgba(28,21,48,.22);color:#1c1530;font-size:15px}
-.tel-logo{display:flex;align-items:center;gap:6px;font-weight:800;color:#6d28d9;font-size:18px}
+.tel{width:300px;margin:0 auto;border:10px solid #0f2b22;border-radius:40px;background:#f6fbf9;padding:16px 14px 18px;box-shadow:0 24px 50px rgba(6,40,29,.22);color:#0f2b22;font-size:15px}
+.tel-logo{display:flex;align-items:center;gap:6px;font-weight:800;color:#059669;font-size:18px}
 .tel-ola{font-weight:800;font-size:22px;margin:8px 0}
-.tel-principal{background:#5b21b6;background-image:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;border-radius:16px;padding:12px;display:flex;flex-direction:column}
+.tel-principal{background:#059669;background-image:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:16px;padding:12px;display:flex;flex-direction:column}
 .tel-principal b{font-size:18px}
 .tel-cartao{background:#fff;border:1px solid #e5dff1;border-radius:14px;padding:10px 12px;margin:10px 0;display:flex;flex-direction:column}
 .tel-cartao small,.tel-principal small{font-size:13px}
-.tel-btn{background:#6d28d9;color:#fff;font-weight:700;border-radius:12px;padding:11px;text-align:center}
+.tel-btn{background:#059669;color:#fff;font-weight:700;border-radius:12px;padding:11px;text-align:center}
 .tel-grade{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
 .tel-grade span{background:#fff;border:1px solid #e5dff1;border-radius:12px;padding:12px 6px;text-align:center;font-weight:600;font-size:14px}
 /* secções */

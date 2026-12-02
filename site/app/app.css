@@ -1,16 +1,16 @@
-/* Seringa — app. Mobile-first, cartões, hierarquia forte, navegação inferior com «+» central. */
+﻿/* Seringa â€” app. Mobile-first, cartÃµes, hierarquia forte, navegaÃ§Ã£o inferior com Â«+Â» central. */
 :root{
-  --fundo:#f6f4fb; --cartao:#ffffff; --texto:#1c1530; --suave:#574f6b; --linha:#e5dff1;
-  --marca:#6d28d9; --marca-forte:#5b21b6; --marca-clara:#efe9fc; --marca-media:#c9b8f5; --sobre-marca:#ffffff;
+  --fundo:#f6fbf9; --cartao:#ffffff; --texto:#1c1530; --suave:#574f6b; --linha:#d7efe6;
+  --marca:#10b981; --marca-forte:#059669; --marca-clara:#ecfdf5; --marca-media:#6ee7b7; --sobre-marca:#ffffff;
   --alerta:#b42318; --alerta-fundo:#fdeceb; --livre:#eceaf2;
-  --c-ap:#efe9fc; --c-si:#fde7ef; --c-si-t:#b4235c; --c-pe:#e2f3ec; --c-pe-t:#1d6b4d;
+  --c-ap:#e6f0fb; --c-si:#fde7ef; --c-si-t:#b4235c; --c-pe:#e2f3ec; --c-pe-t:#1d6b4d;
   --sombra:0 1px 2px rgba(28,21,48,.06),0 4px 14px rgba(28,21,48,.06); --raio:18px;
 }
 @media (prefers-color-scheme: dark){
   :root{ --fundo:#111827; --cartao:#1f2937; --texto:#f3f4f6; --suave:#c3c8d2; --linha:#374151;
-    --marca:#b69dfb; --marca-forte:#a78bfa; --marca-clara:#2d2450; --marca-media:#6f5aa8; --sobre-marca:#1b1033;
+    --marca:#34d399; --marca-forte:#10b981; --marca-clara:#064e3b; --marca-media:#047857; --sobre-marca:#06281d;
     --alerta:#ff9b8f; --alerta-fundo:#3b1d1c; --livre:#2b3443;
-    --c-ap:#2d2450; --c-si:#3b2030; --c-si-t:#f7a6c6; --c-pe:#173329; --c-pe-t:#8fdcb9; --sombra:none; }
+    --c-ap:#1e3350; --c-si:#3b2030; --c-si-t:#f7a6c6; --c-pe:#173329; --c-pe-t:#8fdcb9; --sombra:none; }
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--fundo);color:var(--texto)}
@@ -28,7 +28,7 @@ h2{font-size:20px;margin:20px 0 8px}
 p{margin:6px 0}
 .ico{width:24px;height:24px;flex-shrink:0}
 .mini-ico{width:20px;height:20px;vertical-align:-4px}
-/* cabeçalho das telas */
+/* cabeÃ§alho das telas */
 .cab{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;margin:0 0 12px;min-height:52px}
 .cab h1{text-align:center;font-size:24px}
 .voltar{width:48px;height:48px;border:0;background:none;color:var(--marca);display:flex;align-items:center;justify-content:center;border-radius:12px;cursor:pointer;padding:0}
@@ -42,7 +42,7 @@ p{margin:6px 0}
 .logo-grande .logo-ico{width:64px;height:64px}
 .titulo-grande{text-align:center;font-size:24px;margin:0 0 16px}
 .ola{font-size:30px;margin:12px 0 14px}
-/* cartões */
+/* cartÃµes */
 .cartao{background:var(--cartao);border:1px solid var(--linha);border-radius:var(--raio);padding:16px;margin:12px 0;box-shadow:var(--sombra)}
 .cartao.destaque{background:var(--marca-clara);border-color:transparent}
 .rotulo{font-weight:700;margin:0 0 4px}
@@ -58,8 +58,8 @@ p{margin:6px 0}
 .pilula{background:var(--marca-clara);color:var(--marca-forte);border-radius:999px;padding:2px 10px;font-size:16px;font-weight:700}
 @media (prefers-color-scheme: dark){.pilula{color:var(--marca)}}
 .cartao-principal{display:flex;gap:14px;align-items:center;width:100%;text-align:left;border:0;cursor:pointer;
-  background-color:#5b21b6;background-image:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;border-radius:var(--raio);padding:18px;margin:0 0 12px;box-shadow:0 6px 18px rgba(28,21,48,.18)}
-@media (prefers-color-scheme: dark){.cartao-principal{background-color:#4c1d95;background-image:linear-gradient(135deg,#6d28d9,#4c1d95);box-shadow:none}}
+  background-color:#059669;background-image:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:var(--raio);padding:18px;margin:0 0 12px;box-shadow:0 6px 18px rgba(6,40,29,.18)}
+@media (prefers-color-scheme: dark){.cartao-principal{background-color:#064e3b;background-image:linear-gradient(135deg,#059669,#064e3b);box-shadow:none}}
 .cp-ico{width:44px;height:44px;opacity:.95}
 .cp-txt{display:flex;flex-direction:column}
 .cp-rotulo{font-size:18px;font-weight:600}
@@ -67,7 +67,7 @@ p{margin:6px 0}
 .cp-faltam{font-size:16px;opacity:.95}
 .ultima{display:flex;gap:14px;align-items:center}
 .ul-ico{width:38px;height:38px;color:var(--marca)}
-/* botões */
+/* botÃµes */
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border:0;border-radius:14px;background:var(--marca);color:var(--sobre-marca);
   font-weight:700;font-size:18px;cursor:pointer;margin:12px 0;padding:12px 16px;text-align:center;text-decoration:none}
 .btn:active{transform:scale(.99)}
@@ -83,7 +83,7 @@ label.btn{cursor:pointer}
 .bloco{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:104px;background:var(--cartao);border:1px solid var(--linha);
   border-radius:var(--raio);box-shadow:var(--sombra);cursor:pointer;font-size:17px;font-weight:600;color:var(--texto);padding:12px}
 .bloco .ico{width:32px;height:32px;color:var(--marca)}
-/* formulários */
+/* formulÃ¡rios */
 .rot{display:block;font-weight:700;margin:16px 0 8px}
 .form label{display:block;font-weight:700;margin:12px 0 6px}
 .form label:first-child{margin-top:0}
@@ -152,7 +152,7 @@ textarea{min-height:96px;resize:vertical}
 .detalhe{text-align:center}
 .detalhe h2{margin:6px 0}
 .nota{background:var(--fundo);border-radius:12px;padding:10px;text-align:left}
-/* evolução */
+/* evoluÃ§Ã£o */
 .numero{text-align:center}
 .n-ico{width:44px;height:44px;color:var(--marca)}
 .n-valor{font-size:40px;font-weight:800;margin:0;line-height:1.1}
@@ -199,7 +199,7 @@ textarea{min-height:96px;resize:vertical}
 .lista li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--linha)}
 .lista li:last-child{border-bottom:0}
 .efeito h2{margin-top:0}
-/* calendário */
+/* calendÃ¡rio */
 .cal-topo{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 .cal-nav{width:48px;height:48px;border:1px solid var(--linha);background:var(--cartao);border-radius:12px;color:var(--marca);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .cal-mes{flex:1;text-align:center;margin:0}
@@ -214,7 +214,7 @@ textarea{min-height:96px;resize:vertical}
 .legenda{font-size:16px;color:var(--suave);margin-top:10px}
 .lg{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-left:6px}
 .lg-ap{background:var(--marca-clara);border:1px solid var(--marca)}.lg-prev{border:2px dashed var(--marca)}.lg-si{background:var(--marca);border-radius:50%;width:8px;height:8px;vertical-align:1px}
-/* navegação inferior */
+/* navegaÃ§Ã£o inferior */
 .abas{position:fixed;bottom:0;left:0;right:0;display:flex;align-items:flex-end;background:var(--cartao);border-top:1px solid var(--linha);
   padding:4px 4px calc(6px + env(safe-area-inset-bottom));z-index:5;box-shadow:0 -4px 16px rgba(28,21,48,.06)}
 .abas button{flex:1;min-width:0;background:none;border:0;padding:6px 0 4px;font-size:16px;color:var(--suave);cursor:pointer;
@@ -231,7 +231,15 @@ textarea{min-height:96px;resize:vertical}
   padding:12px 18px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center;z-index:9;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 @media (prefers-color-scheme: dark){.toast{background:#f3f4f6;color:#111827}}
 .toast.on{opacity:1}
-/* relatório */
+/* barra de desfazer (10s apos registrar) */
+.desfazer-barra{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;gap:14px;background:#1c1530;color:#fff;border-radius:12px;padding:10px 12px 10px 18px;
+  max-width:92%;z-index:10;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.desfazer-barra[hidden]{display:none}
+.desfazer-barra button{background:transparent;color:var(--marca-media);border:0;font-weight:700;font-size:16px;padding:6px 10px;cursor:pointer;border-radius:8px;min-height:40px}
+.desfazer-barra button:hover{background:rgba(255,255,255,.12)}
+@media (prefers-color-scheme: dark){.desfazer-barra{background:#f3f4f6;color:#111827}.desfazer-barra button{color:var(--marca-forte)}}
+/* relatÃ³rio */
 #impressao{display:none}
 .rel h3{font-size:19px;margin:16px 0 6px;color:var(--marca-forte)}
 .rel-cab{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:2px solid var(--marca);padding-bottom:10px;margin-bottom:10px;font-size:16px}
@@ -246,7 +254,8 @@ textarea{min-height:96px;resize:vertical}
   body > *{display:none!important}
   #impressao{display:block!important;font-size:12pt;color:#000}
   #impressao .rel h3{color:#3b1d80}
-  #impressao .rel-cab .logo{color:#5b21b6}
+  #impressao .rel-cab .logo{color:#059669}
   .tabela td,.tabela th{border-color:#bbb}
   @page{margin:16mm}
 }
+

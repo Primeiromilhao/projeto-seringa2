@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#f6f4fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#f6fbf9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111827" media="(prefers-color-scheme: dark)">
 <title>Seringa</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -30,6 +30,7 @@
   <button data-ecra="mais"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Mais</span></button>
 </nav>
 <div id="aviso-toast" class="toast" role="status" aria-live="polite"></div>
+<div id="desfazer-barra" class="desfazer-barra" role="status" aria-live="polite" hidden><span id="desfazer-txt"></span><button type="button" id="desfazer-btn">Desfazer</button></div>
 <div id="impressao" aria-hidden="true"></div>
 <script src="../conteudo.js"></script>
 <script src="app.js"></script>
