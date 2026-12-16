@@ -1,6 +1,6 @@
 /* Seringa — service worker: funciona sem internet e avisa quando há versão nova.
    Para publicar uma atualização: mudar VERSAO (e o conteúdo) e enviar para o GitHub. */
-const VERSAO = "seringa-2026-11-18-3";
+const VERSAO = "seringa-2026-12-16-1";
 const ARQUIVOS = ["./", "index.html", "app.css", "app.js", "manifest.webmanifest", "icon.svg", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png", "../conteudo.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS))));
 self.addEventListener("activate", e => e.waitUntil(

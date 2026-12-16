@@ -5,14 +5,8 @@
 (function () {
   "use strict";
   const C = window.SERINGA_CONTEUDO || { efeitos: [], alertas: [], avisos: [], sus: [], fontes: {}, medicamentos: {} };
-  const VERSAO_APP = "1.1.1";
+  const VERSAO_APP = "1.1.2";
   const CHAVE_LOCAL = "seringa.v1"; // formato antigo (localStorage), migrado para IndexedDB
-  // Premium: no MVP o acesso é só uma pré-visualização por CÓDIGO (para testar a área premium).
-  // Quando o pagamento for definido, a assinatura ativa substitui/complementa este código. O código fica local.
-  // O código de ativação NÃO fica em claro no código: guardamos só o seu hash (SHA-256). Assim ninguém o extrai do site.
-  const CODIGO_PREMIUM_HASH = "3772b2cebf4a51c18ba0f662a672d323108fb69bfd42d7ae1a19d2851c40f009";
-  async function sha256hex(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, "0")).join(""); }
-  const ehPremium = () => !!(D.prefs && D.prefs.premium);
 
   // ---------- vocabulário ----------
   const PARTES = [["abd", "Abdômen"], ["cox", "Coxa"], ["bra", "Braço"], ["out", "Outro"]];
@@ -213,11 +207,11 @@
     }
   } catch (e) { /* mantém o tema claro */ }
 
-  function vazio() { return { aviso: false, perfil: { nome: "" }, prefs: { lembretes: true, premium: false }, meds: [], aplicacoes: [], sintomas: [], pesos: [], medidas: [], duvidas: "" }; }
+  function vazio() { return { aviso: false, perfil: { nome: "" }, prefs: { lembretes: true }, meds: [], aplicacoes: [], sintomas: [], pesos: [], medidas: [], duvidas: "" }; }
   let D = vazio();
   function normalizar(d) {
     const v = Object.assign(vazio(), d || {});
-    v.perfil = Object.assign({ nome: "" }, v.perfil); v.prefs = Object.assign({ lembretes: true, premium: false }, v.prefs);
+    v.perfil = Object.assign({ nome: "" }, v.perfil); v.prefs = Object.assign({ lembretes: true }, v.prefs);
     ["meds", "aplicacoes", "sintomas", "pesos", "medidas"].forEach(k => { if (!Array.isArray(v[k])) v[k] = []; });
     return v;
   }
@@ -290,7 +284,7 @@
 
   // ---------- navegação ----------
   const ECRAS = {};
-  const SEM_MED = ["config", "efeitos", "mais", "sus", "avisos", "privacidade", "sobre", "premium", "verificar"];
+  const SEM_MED = ["config", "efeitos", "mais", "sus", "avisos", "privacidade", "sobre", "gratis", "verificar"];
   const ABA = { hoje: "hoje", corpo: "hoje", evolucao: "hoje", sintomas: "hoje", lembretes: "hoje", calendario: "hoje",
     jornada: "jornada", detalhe: "jornada", editar: "jornada", registrar: "registrar", relatorio: "relatorio" };
   let calMes = 0, atual = "", pilha = [], verifTmp = {};
@@ -372,7 +366,6 @@
       <input id="c-prox" type="datetime-local" value="${prox}">
       <p class="suave">Depois de cada registro, a próxima data passa a contar a partir da aplicação registrada. Se mudar a data aqui, ela passa a valer.</p>
     </div>
-    <div class="cartao premium-nota">${ico("estrela", "mini-ico")} <span>Vários medicamentos e perfis da família chegam no <strong>Seringa Premium</strong>. <button class="link-txt" data-ir="premium">Saiba mais</button></span></div>
     <button class="btn" id="c-gravar">Salvar</button>`;
   };
   ECRAS.config.depois = () => {
@@ -964,7 +957,7 @@
       ${linhaMenu("lixo", "Apagar meus dados", 'data-ir="privacidade" data-foco="v-del"')}
       ${linhaMenu("sobre", "Sobre o Seringa", 'data-ir="sobre"')}
     </div>
-    <button class="cartao premium" data-ir="premium">${ico("estrela", "lico")}<span><strong>Seringa Premium</strong><br><span class="suave">${ehPremium() ? "Ativo ✓ — recursos ampliados liberados." : "Em breve: vários medicamentos, família e backup."}</span></span>${ico("direita", "seta")}</button>
+    <button class="cartao premium" data-ir="gratis">${ico("estrela", "lico")}<span><strong>O Seringa é gratuito</strong><br><span class="suave">Todas as funções, sem código e sem assinatura.</span></span>${ico("direita", "seta")}</button>
     <button class="btn sec" id="m-atualizar">${ico("importar", "mini-ico")} Atualizar o app</button>
     <div class="assinatura">
       <div class="logo">${ico("seringa", "logo-ico")}<span>Seringa</span></div>
@@ -981,42 +974,14 @@
     descarregar(new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }), "seringa-meus-dados.json");
   }
 
-  const RECURSOS_PREMIUM = [
+  const EM_PREPARACAO = [
     ["pilula", "Vários medicamentos", "cada um com o seu calendário e lembrete."],
     ["corpo", "Família e cuidador", "acompanhar o tratamento de outra pessoa, com perfis separados."],
-    ["escudo", "Backup criptografado", "restaurar os registros num celular novo."],
-    ["relatorio", "Relatórios avançados", "períodos e formatos personalizados para a consulta."]
+    ["relatorio", "Relatórios com mais opções", "períodos e formatos para a consulta."]
   ];
-  ECRAS.premium = () => {
-    const ativo = ehPremium();
-    const lista = RECURSOS_PREMIUM.map(r => `<p class="item-ico">${ico(r[0])}<span><strong>${esc(r[1])}</strong> — ${esc(r[2])}${ativo ? ' <span class="pilula">incluído</span>' : ""}</span></p>`).join("");
-    if (ativo) return `${cab("Seringa Premium")}
-      <div class="cartao destaque"><p class="linha-ico">${ico("estrela", "mini-ico")}<span><strong>Premium ativo ✓</strong> — você tem acesso aos recursos ampliados.</span></p></div>
-      <div class="cartao"><p class="rotulo">Incluído no seu Premium</p>${lista}</div>
-      <p class="suave">Os recursos ampliados vão sendo liberados nesta área. Se você deixar de ter o Premium, nenhum dado é apagado.</p>
-      <button class="btn sec" id="pr-sair">Desativar Premium (teste)</button>`;
-    return `${cab("Seringa Premium")}
-      <div class="cartao destaque"><p><strong>O Seringa continua gratuito</strong> para organizar o seu tratamento: registro, lembretes, mapa do corpo, jornada, evolução, relatório e privacidade.</p></div>
-      <div class="cartao"><p class="rotulo">No Premium</p>${lista}</div>
-      <div class="cartao form">
-        <label for="pr-cod">Tenho um código de ativação</label>
-        <div class="lf"><input id="pr-cod" maxlength="20" autocomplete="off" placeholder="Digite o seu código" aria-label="Código de ativação"><button class="btn curto" id="pr-ok">Ativar</button></div>
-        <p class="suave">Digite o código para liberar o acesso Premium neste aparelho.</p>
-      </div>
-      <p class="suave">A assinatura ainda não está disponível e não há nada para pagar. Nenhuma função gratuita será bloqueada para criar o Premium.</p>`;
-  };
-  ECRAS.premium.depois = () => {
-    if ($("#pr-ok")) $("#pr-ok").onclick = async () => {
-      const v = String($("#pr-cod").value || "").replace(/\s+/g, "").toUpperCase();
-      if (!v) return toast("Digite o seu código de ativação.");
-      let h = ""; try { h = await sha256hex(v); } catch (e) {}
-      if (h !== CODIGO_PREMIUM_HASH) return toast("Código não reconhecido.");
-      D.prefs.premium = true; gravar(); toast("Premium ativado ✓"); ir("premium", null, true);
-    };
-    if ($("#pr-sair")) $("#pr-sair").onclick = () => {
-      D.prefs.premium = false; gravar(); toast("Premium desativado. Seus dados continuam aqui."); ir("premium", null, true);
-    };
-  };
+  ECRAS.gratis = () => `${cab("O Seringa é gratuito")}
+      <div class="cartao destaque"><p><strong>Tudo o que existe no app é gratuito:</strong> registro, lembretes, calendário, mapa do corpo, jornada, evolução, relatório e privacidade. Não há código, assinatura nem nada para pagar.</p></div>
+      <div class="cartao"><p class="rotulo">Ideias em preparação</p>${EM_PREPARACAO.map(r => `<p class="item-ico">${ico(r[0])}<span><strong>${esc(r[1])}</strong> — ${esc(r[2])}</span></p>`).join("")}</div>`;
 
   // ================= PRIVACIDADE =================
   ECRAS.privacidade = () => {

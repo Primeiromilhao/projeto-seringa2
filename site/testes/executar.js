@@ -268,7 +268,7 @@ async function caso(nome, fn) {
   await caso("23 Responsividade (320/375/390/414/768) e letra ≥16 px", async () => {
     const c4 = await novoContexto(); const p4 = await c4.newPage(); await configurar(p4); await registrar(p4, "abd", "d");
     await irPara(p4, "evolucao"); await p4.fill("#p-kg", "80"); await p4.click("#p-ok"); await p4.fill("#p-kg", "79,5"); await p4.click("#p-ok");
-    const telas = ["hoje", "registrar", "corpo", "jornada", "evolucao", "sintomas", "relatorio", "lembretes", "calendario", "mais", "efeitos", "privacidade", "premium", "config", "sobre"];
+    const telas = ["hoje", "registrar", "corpo", "jornada", "evolucao", "sintomas", "relatorio", "lembretes", "calendario", "mais", "efeitos", "privacidade", "gratis", "config", "sobre"];
     for (const w of [320, 375, 390, 414, 768]) {
       await p4.setViewportSize({ width: w, height: 800 });
       for (const t of telas) {
@@ -327,7 +327,7 @@ async function caso(nome, fn) {
   await caso("26 Português do Brasil e textos sem valores quebrados", async () => {
     const c6 = await novoContexto(); const p6 = await c6.newPage(); await configurar(p6); await registrar(p6, "abd", "e");
     let texto = "";
-    for (const t of ["config", "hoje", "registrar", "corpo", "jornada", "evolucao", "sintomas", "relatorio", "lembretes", "calendario", "mais", "efeitos", "sus", "avisos", "privacidade", "sobre", "premium"]) { await irPara(p6, t); texto += await p6.textContent("#ecra") + "\n"; }
+    for (const t of ["config", "hoje", "registrar", "corpo", "jornada", "evolucao", "sintomas", "relatorio", "lembretes", "calendario", "mais", "efeitos", "sus", "avisos", "privacidade", "sobre", "gratis"]) { await irPara(p6, t); texto += await p6.textContent("#ecra") + "\n"; }
     const ps = await c6.newPage(); await ps.goto(BASE + "/"); texto += await ps.textContent("body");
     const ptpt = texto.match(/\b(ecrã|ecrãs|ficheiros?|telemóvel|utilizador|partilh\w+|registo|registos|registad[oa]|guardad[oa]s?|A carregar|noutro|facto|contacto|Abdómen)\b/gi);
     ok(!ptpt, "termos de pt-PT: " + [...new Set(ptpt || [])]);
