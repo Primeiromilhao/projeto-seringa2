@@ -14,8 +14,8 @@ atualizações que o Android aceite por cima da versão instalada.
 import hashlib, os, secrets, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
-VERSAO_CODIGO = 4
-VERSAO_NOME = "1.1.2"
+VERSAO_CODIGO = 5
+VERSAO_NOME = "1.1.3"
 PACOTE = "com.bfavore.seringa"
 
 RAIZ = Path(__file__).resolve().parent.parent

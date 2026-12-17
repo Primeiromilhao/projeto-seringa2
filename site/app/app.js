@@ -5,7 +5,12 @@
 (function () {
   "use strict";
   const C = window.SERINGA_CONTEUDO || { efeitos: [], alertas: [], avisos: [], sus: [], fontes: {}, medicamentos: {} };
-  const VERSAO_APP = "1.1.2";
+ let PAIS = window.paisAtual();
+ const contactosHTML = () => PAIS.contactos.map(c => `<div class="cartao"><p><strong>${esc(c.nome)}</strong></p><p><a class="btn sec" href="tel:${c.tel}">${esc(c.numero)} — Ligar</a></p>${c.horario ? `<p class="suave">${esc(c.horario)}</p>` : ""}${c.nota ? `<p class="suave">${esc(c.nota)}</p>` : ""}</div>`).join("");
+ const emergenciaHTML = () => `<a href="tel:${PAIS.emergencia.tel}">${esc(PAIS.emergencia.numero)}</a>`;
+ window.addEventListener("seringa:pais-alterado", () => { PAIS = window.paisAtual(); document.documentElement.lang = PAIS.locale; });
+ document.documentElement.lang = PAIS.locale;
+ const VERSAO_APP = "1.1.3";
   const CHAVE_LOCAL = "seringa.v1"; // formato antigo (localStorage), migrado para IndexedDB
 
   // ---------- vocabulário ----------
@@ -41,12 +46,12 @@
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const diaBR = d => new Date(d).toLocaleDateString("pt-BR");
-  const horaBR = d => new Date(d).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const diaBR = d => new Date(d).toLocaleDateString(PAIS.locale);
+ const horaBR = d => new Date(d).toLocaleTimeString(PAIS.locale, { hour: "2-digit", minute: "2-digit" });
   const dataCurta = d => { const x = new Date(d); return `${DIAS_C[x.getDay()]}, ${x.getDate()} de ${MESES_C[x.getMonth()]}`; };
   const dataHora = d => `${dataCurta(d)} • ${horaBR(d)}`;
   const mesAno = d => { const x = new Date(d); return MESES[x.getMonth()][0].toUpperCase() + MESES[x.getMonth()].slice(1) + " de " + x.getFullYear(); };
-  const dataConteudo = s => new Date(s + "T12:00:00").toLocaleDateString("pt-BR"); // meio-dia local: sem desvio de fuso
+  const dataConteudo = s => new Date(s + "T12:00:00").toLocaleDateString(PAIS.locale); // meio-dia local: sem desvio de fuso
   const diaChave = d => { const x = new Date(d); return x.getFullYear() + "-" + (x.getMonth() + 1) + "-" + x.getDate(); };
   const num = (v, c) => String(Math.round(v * 10) / 10).replace(".", ",") + (c ? " " + c : "");
   const sinal = v => (v > 0 ? "+" : v < 0 ? "−" : "") + num(Math.abs(v));
@@ -91,9 +96,10 @@
     } catch (e) { toast("Não consegui verificar agora. Tente de novo."); }
   }
   function fonteHTML(ks) {
-    return (ks || []).map(k => C.fontes[k]).filter(Boolean)
-      .map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.nome)}</a>`).join(" · ");
-  }
+ if (PAIS.id === "pt" && (ks || []).some(k => k === "bula" || k === "bulario")) return esc(PAIS.avisoBulaBrasileira);
+ return (ks || []).map(k => C.fontes[k]).filter(Boolean)
+ .map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.nome)}</a>`).join(" · ");
+ }
 
   // ---------- ícones (desenho próprio, traço) ----------
   const P = {
@@ -284,7 +290,7 @@
 
   // ---------- navegação ----------
   const ECRAS = {};
-  const SEM_MED = ["config", "efeitos", "mais", "sus", "avisos", "privacidade", "sobre", "gratis", "verificar"];
+  const SEM_MED = ["config", "efeitos", "mais", "sus", "avisos", "privacidade", "sobre", "gratis", "verificar", "pais"];
   const ABA = { hoje: "hoje", corpo: "hoje", evolucao: "hoje", sintomas: "hoje", lembretes: "hoje", calendario: "hoje",
     jornada: "jornada", detalhe: "jornada", editar: "jornada", registrar: "registrar", relatorio: "relatorio" };
   let calMes = 0, atual = "", pilha = [], verifTmp = {};
@@ -390,7 +396,14 @@
   };
 
   // ================= INÍCIO =================
-  function alertaHTML(tipo) {
+  // Textos feitos para o Brasil: em Portugal mudam o número de emergência e o nome da bula. No Brasil ficam iguais.
+  const noPais = h => PAIS.id !== "pt" ? h : h
+    .replace(/Em urgência, ligue 192 \(SAMU\)\./g, "Em emergência, ligue 112. Se não for urgente, ligue primeiro para o SNS 24: 808 24 24 24.")
+    .replace(/ligue 192 \(SAMU\) ou procure o pronto atendimento mais próximo/g, `ligue <a href="tel:112">112</a>. Se não for urgente, ligue primeiro para o SNS 24: <a href="tel:808242424">808 24 24 24</a>`)
+    .replace(/a bula do seu medicamento/g, "o folheto informativo do seu medicamento");
+  const avisoPT = () => PAIS.id === "pt" ? `<div class="nota-info">${ico("info", "mini-ico")}<p>${esc(PAIS.avisoBulaBrasileira)}</p></div>` : "";
+  function alertaHTML(tipo) { return noPais(alertaBase(tipo)); }
+  function alertaBase(tipo) {
     if (!ehAlerta(tipo)) return "";
     const idx = SINTOMAS.find(x => x[0] === tipo)[2];
     if (guiaDoMed() === "mounjaro") {
@@ -716,12 +729,12 @@
     const locais = {}; ap.forEach(a => locais[a.local] = (locais[a.local] || 0) + 1);
     const periodo = o.dias ? `Últimos ${o.dias} dias` : "Todo o período";
     return `<div class="rel">
-      <div class="rel-cab"><div class="logo">${ico("seringa", "logo-ico")}<span>Seringa</span></div><div><strong>Relatório de registros</strong><br>${esc(periodo)} · gerado em ${esc(new Date().toLocaleString("pt-BR"))}</div></div>
+      <div class="rel-cab"><div class="logo">${ico("seringa", "logo-ico")}<span>Seringa</span></div><div><strong>${PAIS.id === "pt" ? "Relatório de registos" : "Relatório de registros"}</strong><br>${esc(periodo)} · gerado em ${esc(new Date().toLocaleString(PAIS.locale))}</div></div>
       <p><strong>Medicamento:</strong> ${esc(m.nome)}${m.categoria ? " (" + esc(nomeCat(m.categoria)) + ")" : ""} — ${esc(descFreq(m))}, conforme informado pelo paciente.</p>
       ${o.aplicacoes ? `<h3>Aplicações (${ap.length})</h3>
         ${ap.length ? `<p>${Object.entries(locais).map(([k, v]) => `${esc(nomeLocal(k))}: ${v}`).join(" · ")}</p>
         <table class="tabela"><thead><tr><th>Data</th><th>Local</th>${o.notas ? "<th>Obs.</th>" : ""}</tr></thead><tbody>
-        ${ap.slice().reverse().map(a => `<tr><td>${esc(new Date(a.quando).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }))}</td><td>${esc(nomeLocal(a.local))}</td>${o.notas ? `<td>${esc(a.nota)}</td>` : ""}</tr>`).join("")}</tbody></table>` : "<p>Nenhuma no período.</p>"}` : ""}
+        ${ap.slice().reverse().map(a => `<tr><td>${esc(new Date(a.quando).toLocaleString(PAIS.locale, { dateStyle: "short", timeStyle: "short" }))}</td><td>${esc(nomeLocal(a.local))}</td>${o.notas ? `<td>${esc(a.nota)}</td>` : ""}</tr>`).join("")}</tbody></table>` : "<p>Nenhuma no período.</p>"}` : ""}
       ${o.peso ? `<h3>Peso e medidas</h3>
         ${pe.length ? `<p>${pe.map(p => `${esc(diaBR(p.quando))}: ${esc(num(p.kg, "kg"))}`).join(" · ")}</p>${pe.length > 1 ? `<p>Variação registrada no período: ${esc(sinal(pe[pe.length - 1].kg - pe[0].kg))} kg</p>` : ""}` : "<p>Sem registros de peso no período.</p>"}
         ${me.length ? `<p>${me.map(x => `${esc(diaBR(x.quando))} ${esc(nomeMedida(x.tipo))}: ${esc(num(x.cm, "cm"))}`).join(" · ")}</p>` : ""}` : ""}
@@ -859,7 +872,8 @@
   };
 
   // ================= EFEITOS, SUS, AVISOS =================
-  ECRAS.efeitos = () => {
+  ECRAS.efeitos = () => noPais(efeitosBase());
+  const efeitosBase = () => {
     const g = guiaDoMed(), m = med();
     if (m && !g) return `${cab("Efeitos e cuidados")}
       <div class="cartao">
@@ -868,7 +882,7 @@
         <p class="fonte">${fonteHTML(["bulario"])}</p>
       </div>
       <div class="alerta">${ico("alerta", "mini-ico")}<div><strong>Em urgência:</strong> ligue 192 (SAMU) ou procure o pronto atendimento mais próximo.</div></div>`;
-    return `${cab("Efeitos e cuidados")}
+    return `${cab("Efeitos e cuidados")}${avisoPT()}
     <p class="suave">${m ? "" : "Guia disponível: "}<strong>${esc(C.medicamentos.mounjaro.nome)}</strong>. Informação da bula e de fontes oficiais. Não substitui o médico.</p>
     <div class="alerta">${ico("alerta", "mini-ico")}<div><strong>Procure atendimento se:</strong><ul>${C.alertas.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div></div>
     ${C.efeitos.map(e => `<div class="cartao efeito">
@@ -879,9 +893,11 @@
       <p class="fonte">Fonte: ${fonteHTML(e.fonte)}</p></div>`).join("")}
     <p class="fonte">Conteúdo revisto em ${dataConteudo(C.versao)}.</p>`;
   };
-  ECRAS.sus = () => `${cab("Guia SUS")}
-    <div class="cartao">${C.sus.map(p => `<p>${esc(p)}</p>`).join("")}<p class="fonte">Fonte: ${fonteHTML(["ms"])}</p></div>`;
-  ECRAS.avisos = () => `${cab("Avisos e novidades")}
+  ECRAS.sus = () => PAIS.id === "pt" ? `${cab("Guia SNS")}
+ <div class="cartao"><p><strong>Sistema de saúde:</strong> SNS — Serviço Nacional de Saúde.</p><p>Para situações não urgentes, contacte o SNS 24 antes de se deslocar às urgências.</p><p>${esc(PAIS.confirmacao)}</p><p><a href="${PAIS.urlSNS24}" target="_blank" rel="noopener">SNS 24 — site oficial</a></p><p><a href="${PAIS.urlRegulador}" target="_blank" rel="noopener">INFARMED — site oficial</a></p><p><a href="${PAIS.fonteEmergencia}" target="_blank" rel="noopener">Contactos oficiais de emergência em Portugal</a></p></div>${contactosHTML()}`
+ : `${cab("Guia SUS")}
+ <div class="cartao">${C.sus.map(p => `<p>${esc(p)}</p>`).join("")}<p class="fonte">Fonte: ${fonteHTML(["ms"])}</p></div>`;
+  ECRAS.avisos = () => `${cab("Avisos e novidades")}${PAIS.id === "pt" ? `<p class="suave">As notícias abaixo são do Brasil. Em Portugal, consulte o INFARMED e o SNS 24.</p>` : ""}
     ${C.avisos.slice().sort((a, b) => b.data.localeCompare(a.data)).map(a => `<div class="cartao"><p class="suave">${dataConteudo(a.data)}</p>
       <p><strong>${esc(a.titulo)}</strong></p><p>${esc(a.texto)}</p>${a.fonte ? `<p class="fonte">Fonte: ${fonteHTML([a.fonte])}</p>` : ""}</div>`).join("")}`;
 
@@ -896,8 +912,9 @@
     alertas: { chave: "anvisa_alertas", titulo: "Consulta oficial — alertas sanitários",
       texto: "Você será encaminhado para a consulta oficial de alertas sanitários da Anvisa." }
   };
-  ECRAS.verificar = () => `${cab("Verificar medicamento")}
-    <div class="nota-info">${ico("info", "mini-ico")}<p>O Seringa não confirma sozinho se um medicamento é autêntico, seguro ou adequado. A consulta deve ser feita na fonte oficial.</p></div>
+  ECRAS.verificar = () => PAIS.id === "pt" ? `${cab("Verificar medicamento")}
+ <div class="cartao"><p>Consulte a informação oficial sobre medicamentos no INFARMED.</p><p><a href="${PAIS.urlRegulador}" target="_blank" rel="noopener">Abrir site oficial do INFARMED</a></p></div>` : `${cab("Verificar medicamento")}
+ <div class="nota-info">${ico("info", "mini-ico")}<p>O Seringa não confirma sozinho se um medicamento é autêntico, seguro ou adequado. A consulta deve ser feita na fonte oficial.</p></div>
     <div class="cartao form">
       <label for="vf-nome">Nome ou marca do produto <span class="opc">(opcional)</span></label>
       <input id="vf-nome" maxlength="80" autocomplete="off" value="${esc(verifTmp.nome || "")}">
@@ -915,7 +932,8 @@
     <button class="btn sec" id="vf-limpar">Limpar campos</button>
     <p class="suave">Os dados que você digita aqui são temporários: não são salvos no aparelho e não são enviados automaticamente à Anvisa.</p>`;
   ECRAS.verificar.depois = () => {
-    const ler = () => { verifTmp = { nome: $("#vf-nome").value, reg: $("#vf-reg").value, proc: $("#vf-proc").value, cnpj: $("#vf-cnpj").value }; };
+ if (PAIS.id === "pt") return;
+ const ler = () => { verifTmp = { nome: $("#vf-nome").value, reg: $("#vf-reg").value, proc: $("#vf-proc").value, cnpj: $("#vf-cnpj").value }; };
     ["vf-nome", "vf-reg", "vf-proc", "vf-cnpj"].forEach(i => { const el = $("#" + i); if (el) el.oninput = ler; });
     $("#vf-limpar").onclick = () => { verifTmp = {}; $("#ecra").innerHTML = ECRAS.verificar(); ECRAS.verificar.depois(); toast("Campos apagados."); };
     $$("[data-verif]").forEach(b => b.onclick = () => { ler(); telaFonteVerif(b.dataset.verif); });
@@ -941,8 +959,8 @@
   ECRAS.mais = () => `${cab("Mais", true)}
     <div class="menu">
       ${linhaMenu("livro", "Efeitos e cuidados", 'data-ir="efeitos"')}
-      ${linhaMenu("hospital", "Guia SUS", 'data-ir="sus"')}
-      ${linhaMenu("megafone", "Avisos e novidades", 'data-ir="avisos"')}
+      ${linhaMenu("hospital", PAIS.guia, 'data-ir="sus"')}
+ ${linhaMenu("megafone", "Avisos e novidades", 'data-ir="avisos"')}
     </div>
     <div class="menu">
       ${linhaMenu("pilula", "Meu medicamento", 'data-ir="config"')}
@@ -951,7 +969,8 @@
       ${linhaMenu("calendario", "Calendário", 'data-ir="calendario"')}
     </div>
     <div class="menu">
-      ${linhaMenu("escudo", "Privacidade", 'data-ir="privacidade"')}
+ ${linhaMenu("info", "País e contactos de saúde", 'data-ir="pais"')}
+ ${linhaMenu("escudo", "Privacidade", 'data-ir="privacidade"')}
       ${linhaMenu("exportar", "Exportar dados", 'id="m-exp"')}
       ${linhaMenu("importar", "Restaurar uma cópia", 'data-ir="privacidade"')}
       ${linhaMenu("lixo", "Apagar meus dados", 'data-ir="privacidade" data-foco="v-del"')}
@@ -965,12 +984,23 @@
       <p class="suave">Versão ${VERSAO_APP} · conteúdo de ${dataConteudo(C.versao)} · <button class="link-txt" id="m-atualizar2">Atualizar</button></p>
     </div>`;
   ECRAS.mais.depois = () => {
-    $("#m-exp").onclick = exportar;
+ $("#m-exp").onclick = exportar;
     if ($("#m-atualizar")) $("#m-atualizar").onclick = verificarAtualizacao;
     if ($("#m-atualizar2")) $("#m-atualizar2").onclick = verificarAtualizacao;
   };
-  function exportar() {
-    const copia = { app: "seringa", formato: 2, exportadoEm: new Date().toISOString(), dados: D };
+  ECRAS.pais = () => `${cab("País e contactos de saúde")}
+ <div class="cartao"><p><strong>País atual:</strong> ${esc(PAIS.nome)}</p><p>Escolha o país cujas informações oficiais pretende consultar. Esta escolha não altera nem apaga os seus registos.</p>
+ <button class="btn ${PAIS.id === "br" ? "" : "sec"}" data-escolher-pais="br">Brasil</button>
+ <button class="btn ${PAIS.id === "pt" ? "" : "sec"}" data-escolher-pais="pt">Portugal</button></div>
+ <h2 class="sec-tit">Contactos de saúde — ${esc(PAIS.nome)}</h2>${contactosHTML()}
+ ${PAIS.id === "pt" ? `<div class="cartao"><p><a href="${PAIS.urlSNS24}" target="_blank" rel="noopener">SNS 24 — site oficial</a></p><p><a href="${PAIS.urlRegulador}" target="_blank" rel="noopener">INFARMED — site oficial</a></p><p><a href="${PAIS.fonteEmergencia}" target="_blank" rel="noopener">Fonte oficial dos contactos</a></p></div>` : ""}`;
+ ECRAS.pais.depois = () => $$('[data-escolher-pais]').forEach(b => b.onclick = () => {
+ try { window.mudarPais(b.dataset.escolherPais); PAIS = window.paisAtual(); document.documentElement.lang = PAIS.locale; toast("País atualizado."); ir("pais", null, true); }
+ catch (e) { toast(e.message || "Não foi possível alterar o país."); }
+ });
+
+ function exportar() {
+ const copia = { app: "seringa", formato: 2, exportadoEm: new Date().toISOString(), dados: D };
     descarregar(new Blob([JSON.stringify(copia, null, 2)], { type: "application/json" }), "seringa-meus-dados.json");
   }
 
@@ -1031,10 +1061,10 @@
     };
   };
   ECRAS.sobre = () => `${cab("Sobre o Seringa")}
-    <div class="cartao texto">
-      <div class="logo">${ico("seringa", "logo-ico")}<span>Seringa</span></div>
-      <p>O Seringa ajuda quem usa medicamentos injetáveis a organizar a jornada do tratamento: aplicações, lembretes, locais, sintomas, peso e relatório para a consulta, com informação de fonte oficial. Um produto <strong>BFAVORE</strong>.</p>
-      <p><strong>Aviso:</strong> o Seringa não calcula nem orienta doses, não faz diagnóstico, não interpreta imagens e não substitui o médico. Use o medicamento somente com prescrição e acompanhamento profissional. Em caso de urgência, ligue 192 (SAMU).</p>
+ <div class="cartao texto">
+ <div class="logo">${ico("seringa", "logo-ico")}<span>Seringa</span></div>
+ <p>O Seringa ajuda quem usa medicamentos injetáveis a organizar a jornada do tratamento: aplicações, lembretes, locais, sintomas, peso e relatório para a consulta, com informação de fonte oficial. Um produto <strong>BFAVORE</strong>.</p>
+ <p><strong>Aviso:</strong> o Seringa não calcula nem orienta doses, não faz diagnóstico, não interpreta imagens e não substitui o médico. Use o medicamento somente com prescrição e acompanhamento profissional. Em caso de urgência, ligue ${emergenciaHTML()}${PAIS.id === "br" ? " (SAMU)" : ""}.</p>
       <p class="suave">Versão ${VERSAO_APP}</p>
       <p><a href="../">Visitar o site do Seringa</a></p>
     </div>`;
